@@ -519,7 +519,7 @@ stage.addEventListener('pointermove',e=>{
  stage.classList.add('grabbing');suppress=true;spot(null);
  const a=drag.from;
  if(drag.orbit){
-   goal.turn=a.turn-x*.006;if(Math.abs(y)>1)setManual(a.pitch-y*.0055);else{goal.pitch=a.pitch;tiltOverride=drag.manual}commit()
+   goal.turn=a.turn-x*.006;if(Math.abs(y)>1)setManual(a.pitch+(drag.btn===2?y:-y)*.0055);else{goal.pitch=a.pitch;tiltOverride=drag.manual}commit()
  }else if(renderer){
    renderer.update(a);
    const b=renderer.unproject(e.clientX,e.clientY),dx=drag.at[0]-b[0],dz=drag.at[1]-b[1];
