@@ -458,7 +458,7 @@ dialog::backdrop{background:#23141e69;backdrop-filter:blur(3px)}
 }
 @media (max-height:425px){#brand,#brand:lang(zh),#brand:lang(vi){height:31px;width:56px}#projects,#language,#instruction{width:36px;height:32px}}
 
-#scene.distant #figures .project .plaque{display:none!important}
+#scene.distant #figures .project:not(.tapped) .plaque{display:none!important}
 #scene #objects button:focus,#scene.solidWorld #objects button:focus-visible{outline:none}
 #scene #objects button:focus-visible .propicon{display:grid;box-shadow:0 0 0 3px #151114,0 0 0 6px white}
 

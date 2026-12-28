@@ -77,7 +77,7 @@ const cam=home(),goal=home();
 let orbiting=false,req=0,previous=0,hovered=null;
 const closeEnough=(a,b)=>Math.abs(a-b)<.00012;
 Object.assign(translations,{
- introMap:['Drag to pan. Scroll or pinch to zoom. The closer you get, the lower the camera tilts. Zoom all the way out for a view from above. The compass resets the camera. The eye reveals the objects’ icons.','Kéo để di chuyển. Cuộn hoặc chụm hai ngón để thu phóng. Khi phóng to, góc nhìn hạ thấp dần. Thu nhỏ hết cỡ để nhìn thẳng từ trên xuống. Nhấn la bàn để về góc nhìn ban đầu. Nhấn hình con mắt để xem biểu tượng của các đồ vật.','拖动平移，滚动或双指捏合缩放。放大时视角逐渐降低，缩到最小时可垂直俯视。点指南针恢复初始视角，点眼睛显示物品图标。'],
+ introMap:['Tap a miniature once for its name and again to open it. Tap elsewhere to dismiss. Drag to pan. Scroll or pinch to zoom. The closer you get, the lower the camera tilts. Zoom all the way out for a view from above. The compass resets the camera. The eye reveals the objects’ icons.','Chạm một lần vào tượng để xem tên, chạm lần nữa để mở. Chạm nơi khác để ẩn tên. Kéo để di chuyển. Cuộn hoặc chụm hai ngón để thu phóng. Khi phóng to, góc nhìn hạ thấp dần. Thu nhỏ hết cỡ để nhìn thẳng từ trên xuống. Nhấn la bàn để về góc nhìn ban đầu. Nhấn hình con mắt để xem biểu tượng của các đồ vật.','轻触模型显示项目名称，再次轻触打开项目。轻触其他位置隐藏名称。拖动平移，滚动或双指捏合缩放。放大时视角逐渐降低，缩到最小时可垂直俯视。点指南针恢复初始视角，点眼睛显示物品图标。'],
  instruction:['Drag to pan · Right-drag to tilt and turn','Kéo để di chuyển · Kéo chuột phải để xoay và nghiêng','拖动平移 · 按住右键拖动可倾斜和旋转'],
  tilt:['Tilt','Độ nghiêng','倾角'],up:['Look down from above','Nhìn từ trên cao','抬高视角'],down:['Lower the camera','Hạ góc nhìn','降低视角'],
  orbit:['Drag to tilt and rotate','Kéo để nghiêng và xoay','拖动以调整角度和旋转'],pan:['Return to panning','Trở về chế độ di chuyển','返回平移模式'],
@@ -163,7 +163,9 @@ function bringIntoView(b){
 }
 // Hover lives entirely in the HTML overlay. No canvas draw, layout read,
 // light-map invalidation or camera animation is needed for a pointer crossing.
+let tapped=null;
 function spot(b){
+ if(tapped&&tapped!==b){tapped.classList.remove('tapped');tapped=null}
  if(hovered===b)return;
  hovered?.classList.remove('lit');b?.classList.add('lit');
  hovered=b;stage.classList.toggle('pointing',!!b)
@@ -314,7 +316,7 @@ function mount(){
   b.innerHTML='<span aria-hidden="true" class="mini"></span><span class="plaque"></span>';
   $('figures').append(b);buttons.push(b);
   b.onfocus=()=>{if(b.matches(':focus-visible')){bringIntoView(b)}};
-  b.onblur=()=>spot(null);
+  b.onblur=()=>{if(!tapped)spot(null)};
   b.onkeydown=e=>{
    if(!arranging||!e.key.startsWith('Arrow'))return;
    e.preventDefault();e.stopPropagation();
@@ -344,7 +346,7 @@ function positionProps(){
   const icon=key==='censer'&&document.body.classList.contains('night')?'sun':objectSymbols[key];
   b.innerHTML='<span class="propicon" aria-hidden="true">'+ic(icon)+'</span>';
   b.onfocus=()=>{if(b.matches(':focus-visible')){bringIntoView(b);spot(b)}};
-  b.onblur=()=>spot(null);
+  b.onblur=()=>{if(!tapped)spot(null)};
   $('objects').append(b)
  }
 }
@@ -472,11 +474,16 @@ function hover(e){
  })
 }
 stage.oncontextmenu=e=>e.preventDefault();
-stage.onpointerleave=()=>{tracking=null;spot(null)};
+stage.onpointerleave=e=>{tracking=null;if(e.pointerType!=='touch')spot(null)};
+document.addEventListener('pointerdown',e=>{
+ if(tapped&&(!stage.contains(e.target)||e.pointerType!=='touch'))spot(null)
+},true);
 stage.addEventListener('pointerdown',e=>{
  if(e.button>2||(!renderer&&e.button!==0))return;
  if(e.button!==0)e.preventDefault();
  tracking=null;const hit=pick(e);
+ const dismiss=!!tapped&&hit!==tapped;
+ if(dismiss)spot(null);
  touch.set(e.pointerId,{x:e.clientX,y:e.clientY});
  stage.setPointerCapture(e.pointerId);
  freeze();
@@ -487,7 +494,7 @@ stage.addEventListener('pointerdown',e=>{
  suppress=false;
  let k=hit?.dataset.figure,orbit=renderer&&(orbiting||e.button===1||e.button===2||e.shiftKey);
  const x=e.clientX,y=e.clientY;
- drag={x,y,from:{...cam},manual:tiltOverride,k:k===undefined?null:+k,origin:k===undefined?null:positions[k].slice(),id:e.pointerId,hit,orbit,at:renderer?.unproject(x,y),btn:e.button};
+ drag={x,y,dismiss,from:{...cam},manual:tiltOverride,k:k===undefined?null:+k,origin:k===undefined?null:positions[k].slice(),id:e.pointerId,hit,orbit,at:renderer?.unproject(x,y),btn:e.button};
 });
 stage.addEventListener('pointermove',e=>{
  if(!touch.has(e.pointerId)){if((e.pointerType==='mouse'||e.pointerType==='pen')&&!e.buttons)hover(e);return}
@@ -533,6 +540,13 @@ function finishPointer(e){
  if(!pending||pending.id!==e.pointerId||suppress||e.type!=='pointerup'||pending.btn!==0||arranging)return;
  if(pending.orbit&&!orbiting)return;
  const b=pending.hit;
+ if(e.pointerType==='touch'&&b?.dataset.figure!==undefined){
+   if(tapped!==b){
+    spot(b);tapped=b;b.classList.add('tapped');return
+   }
+   spot(null)
+ }
+ if(pending.dismiss&&!b)return;
  if(b){
    if(b.dataset.figure!==undefined)b.focus({preventScroll:true});action(b.dataset.do,e);return
  }

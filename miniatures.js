@@ -49,10 +49,12 @@ function buildAtlas(tall){
   }
  }
  function base(col){
+  const baseStart=V.length;
 
   lathe(0,0,[[.92,0],[.975,.055],[.975,.14],[.967,.196],[.912,.24],[0,.24]],'dark',.1,64);
   lathe(0,0,[[.966,.039],[.983,.052],[.983,.149],[.966,.178]],'gold',.32,64);
   lathe(0,0,[[.935,.222],[.925,.26],[0,.26]],col,.23,64);
+  for(let j=baseStart+9;j<V.length;j+=10)V[j]=7;
  }
  function transform(start,t,f){
   for(let i=start;i<V.length;i+=10){

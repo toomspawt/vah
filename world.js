@@ -131,10 +131,11 @@ function atlasWorld(canvas,portrait){
      vec2 thread=P.xz*vec2(36.,42.);
      color+=.012*sin(thread.x)*cos(thread.y)+.009*sin(9.*P.x+6.*P.z);
    }
-   float tag=spin.z;
+   // Separate object silhouettes even when both sides have the same paint.
+   float tag=spec>6.5?.94:spin.z;
    // Small coral details need a fine ink edge against peach at table scale.
-   if(spec>1.5 && C.r>.92 && C.g<.60 && C.b>.27)tag=.835;
-   if(spec>1.5 && C.r>.98 && C.g<.45 && C.b>.35)tag=.70;
+   if(spec>1.5 && spec<6.5 && C.r>.92 && C.g<.60 && C.b>.27)tag=.835;
+   if(spec>1.5 && spec<6.5 && C.r>.98 && C.g<.45 && C.b>.35)tag=.70;
    if(opts.z==2.&&C.r>.87&&C.b<.20)tag=.775;
    if((opts.z==6.&&C.r>.90&&C.b>.95)||(opts.z==2.&&C.g>.65&&C.r<.6))tag=.99;
    if(opts.z==7.&&C.g>.54&&C.r<.7)tag=.891;
@@ -152,7 +153,7 @@ function atlasWorld(canvas,portrait){
    vec3 dif=abs(a.rgb-b.rgb);
 
    float e=smoothstep(.30,.46,max(dif.r,max(dif.g,dif.b)));
-   float hard=smoothstep(.022,.139,abs(a.a-b.a));
+   float hard=smoothstep(.004,.029,abs(a.a-b.a));
    return max(.87*e,hard)*(1.-smoothstep(.962,.986,min(a.a,b.a)));
   }
   void main(){
@@ -351,7 +352,7 @@ function atlasWorld(canvas,portrait){
       if(partial&&!region.ids.has(o.id))return;
       G.uniform2f(u('motion'),clock,o.id==='piece0'?1:o.id==='piece1'?5:o.id==='piece2'?6:o.id==='ship'?2:o.id==='censer'?3:o.id==='rivers'?4:0);
       G.uniform4f(u('origin'),o.x,o.y+o.yoffset,o.z,o.scale);
-      G.uniform4f(u('spin'),cos(o.yaw),sin(o.yaw),(o.id.startsWith('piece')?.935:((i*93+9)%240)/255),0);
+      G.uniform4f(u('spin'),cos(o.yaw),sin(o.yaw),(i+1)*.032,0);
       G.uniform4f(u('opts'),+night,fire.z,i+1,fire.x);
       G.bindBuffer(G.ARRAY_BUFFER,o.v);G.bindBuffer(G.ELEMENT_ARRAY_BUFFER,o.i);
       for(let k=0;k<4;k++)G.vertexAttribPointer(k,k===3?1:3,G.FLOAT,false,40,k*12);
