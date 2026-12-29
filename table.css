@@ -464,3 +464,5 @@ dialog::backdrop{background:#23141e69;backdrop-filter:blur(3px)}
 
 #scene #figures .project:not(.lit) .plaque{display:none!important}
 #scene #figures .project:focus-visible{outline:2px dashed #1844c2;outline-offset:3px}
+
+.night #scene.flat:after{background:radial-gradient(ellipse 38% 60% at 88% 17%,#ffd3238f,transparent 77%),radial-gradient(ellipse 44% 44% at 44% 48%,#9cdcff66,transparent);mix-blend-mode:screen}

@@ -69,6 +69,8 @@ function atlasWorld(canvas,portrait){
   varying float spec;
   uniform vec4 spin,opts,optics;
   uniform sampler2D shade;
+  uniform vec2 mapInv;
+  uniform vec3 moonEye;
   float occlusion(vec2 q,float bias){
     vec3 s=texture2D(shade,q).rgb;
     float gap=(s.r+s.g/255.)*16.-8.-P.y;
@@ -123,7 +125,27 @@ function atlasWorld(canvas,portrait){
    color*=mix(vec3(1.),vec3(.79,.725,.74),shadow*(spec<0.?.46:.86));
    if(opts.x>.5){
     float lantern=1.-smoothstep(.25,8.,distance(P,vec3(opts.w,1.79,opts.y)));
-    color=mix(color*vec3(.49,.50,.69)+vec3(.01,.02,.055),color*vec3(1.18,1.,.82)+vec3(.12,.043,.007),lantern);
+    // Moonlight follows the map plane and uses the existing directional shadow.
+    vec2 q=(P.xz-P.y*vec2(.30,.20))*mapInv+vec2(.18,.05);
+    float pool=(1.-smoothstep(.32,1.52,length(q*vec2(.91,1.04))))*smoothstep(-.65,.18,P.y);
+    float moon=pool*(.53+.47*max(0.,dot(n,normalize(vec3(-.44,1.,-.365)))))*(1.-.69*shadow);
+    vec3 dusk=color*vec3(.49,.50,.69)+vec3(.01,.02,.055);
+    dusk+=moon*(color*vec3(.28,.365,.30)+vec3(.035,.071,.106));
+    // Parallel shafts, intersected analytically up to the visible surface.
+    vec2 slope=vec2(.92,.42);
+    vec2 foot=(P.xz-P.y*slope)*mapInv+vec2(.17,.06);
+    float across=foot.x-.58*foot.y;
+    float stripe=1.-smoothstep(.18,.39,abs(across));
+    stripe+=.54*(1.-smoothstep(.025,.094,abs(across+.47)));
+    float lit=stripe*(1.-smoothstep(.74,1.32,abs(foot.y)))*smoothstep(-.4,.2,P.y);
+    dusk+=lit*vec3(.135,.181,.205)*(1.-.83*shadow)*(.45+.55*max(n.y,0.));
+    vec3 ray=moonEye-P;
+    vec2 d=(ray.xz-ray.y*slope)*mapInv;
+    float t=clamp(-dot(foot,d)/max(dot(d,d),.0001),0.,1.);
+    float h=P.y+ray.y*t;
+    float air=(1.-smoothstep(.16,.36,length(foot+t*d)))*smoothstep(-.1,2.,h)*(1.-smoothstep(7.,17.,h));
+    dusk+=vec3(.14,.188,.248)*air;
+    color=mix(dusk,color*vec3(1.18,1.,.82)+vec3(.12,.043,.007),lantern);
     if(opts.z==9.&&C.g>.39)color+=vec3(.15,.075,0.);
    }
 
@@ -328,9 +350,35 @@ function atlasWorld(canvas,portrait){
  // Allocate once per actual viewport size. Hovering and navigation never
  // change resolution, noise frequency or stroke width.
  const maxSide=min(4096,G.getParameter(G.MAX_TEXTURE_SIZE),G.getParameter(G.MAX_RENDERBUFFER_SIZE));
+ // Reuse the scene clock and camera. Keep motes above the miniatures.
+ let motes;
+ function dust(night){
+   if(!night){if(motes){motes.remove();motes=null}return}
+   if(!motes){
+     motes=document.createElement('div');
+     motes.setAttribute('aria-hidden','true');
+     motes.style.cssText='position:absolute;inset:0;overflow:hidden;pointer-events:none';
+     for(let i=0;i<36;i++){
+       const dot=document.createElement('i');
+       dot.style.cssText='position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:#fffef0;box-shadow:0 0 4px #c9ebff';
+       motes.append(dot)
+     }
+     canvas.after(motes)
+   }
+   for(let i=0;i<36;i++){
+     const phase=(clock*(.018+.002*(i%6))+(i*13%37)/37)%1;
+     const y=2.55+phase*5.6,a=i*2.4,r=.27*sqrt((i*17%36)/36);
+     const x=(r*cos(a)-.17)*data.U+.92*y+.18*sin(clock*.42+i);
+     const z=(r*sin(a)-.06)*data.L+.42*y+.13*cos(clock*.31+i);
+     const [px,py,d]=project(x,y,z),style=motes.children[i].style;
+     style.opacity=d>1?(.74*sin(phase*3.14159)*(.88+.12*sin(clock*.67+i))).toFixed(2):'0';
+     const size=min(1.35,max(.48,focal/max(d,1)*(.011+.0027*(i%4))));
+     style.transform='translate('+px.toFixed(2)+'px,'+py.toFixed(2)+'px) scale('+size.toFixed(2)+')'
+   }
+ }
  let clock=0,tiles=[];
  function render(night,elapsed=0,partial=elapsed>0){
-   clock+=elapsed;
+   clock+=elapsed;dust(night);
    
    ratio=min(max(1.63,devicePixelRatio||1),2,maxSide/max(w,h),sqrt(3160000/(w*h)));
    const width=Math.round(w*ratio),height=Math.round(h*ratio);
@@ -339,6 +387,8 @@ function atlasWorld(canvas,portrait){
    }
    const u=solid.u;
    G.useProgram(solid.pg);G.enable(G.DEPTH_TEST);
+   if(night)G.uniform3f(u('moonEye'),aimX+az*cp*dist,.31+sp*dist,aimZ+ax*cp*dist);
+   G.uniform2f(u('mapInv'),1/data.U,1/data.L);
    G.uniform4f(u('target'),ax,az,cp,sp);G.uniform3f(u('aim'),aimX,.31,aimZ);
    const fire=data.props[1];
    function draw(sun){
